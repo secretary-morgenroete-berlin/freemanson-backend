@@ -1,0 +1,36 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+node_modules
+
+# testing
+/coverage
+
+# production
+/build
+
+# misc
+.DS_Store
+.env*
+
+
+# vscode
+.vscode/
+
+#lock files
+package-lock.json
+.lock
+
+#environment file
+.env
+
+# log files
+logs
+
+#database file
+db.json
+
+#docker files
+.dockerignore
+vendor_0.1.tar.gz
+Dockerfile
