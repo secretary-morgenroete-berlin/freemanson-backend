@@ -3,6 +3,9 @@ const router = express.Router();
 const { check, validationResult } = require('express-validator');
 const userController = require('../controller/user.controller');
 
+router.get('test',(req, res) => {
+  res.json({ message: 'Hello from Render backend!' });
+})
 
 router.post('/contact-us', [
     check('name')
