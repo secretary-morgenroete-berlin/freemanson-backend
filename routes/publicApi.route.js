@@ -2,10 +2,23 @@ const express = require('express');
 const router = express.Router();
 const { check, validationResult } = require('express-validator');
 const userController = require('../controller/user.controller');
+const { verifyToken, verifyAdmin } = require('../middleware/auth')
+const portalController = require('../controller/portal.controller')
+const multer = require('multer');
+const upload = multer({ dest: 'uploads/' });
+const db = require('../utils/db');
 
-router.get('test',(req, res) => {
-  res.json({ message: 'Hello from Render backend!' });
-})
+router.get('/test', async (req, res) => {
+  try {
+    const [results] = await db.query('SELECT * FROM folders ORDER BY created_at DESC');
+    res.json(results);
+  } catch (err) {
+    console.error('Database error:', err);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+
 
 router.post('/contact-us', [
     check('name')
@@ -43,5 +56,35 @@ router.post('/contact-us', [
       next(err);
     }
   });
+
+router.post('/get-all-users',verifyToken, userController.getAllUsers );
+
+router.post('/add-user', verifyToken, verifyAdmin, userController.addUser)
+
+router.post('/users/:id', userController.getUserById)
+
+router.post('/login', userController.login)
+
+router.post('/reset-password', verifyToken, verifyAdmin, userController.resetPassword)
+
+// folders
+router.post('/folders', verifyToken, verifyAdmin, portalController.createFolder)
+
+// Folder routes
+router.post('/folders/update/:id', verifyToken, verifyAdmin, portalController.updateFolder);
+
+router.post('/folders/delete/:id', verifyToken, verifyAdmin, portalController.deleteFolder);
+
+router.post('/folders/get', verifyToken, portalController.getAllFolders);
+
+// File routes
+router.post('/folders/:folderId/files/upload', verifyToken, verifyAdmin, upload.single('file'), portalController.uploadPDF);
+
+router.post('/folders/:folderId/files/list', verifyToken, portalController.listFilesInFolder);
+
+router.get('/files/:id/download', verifyToken, portalController.downloadFile);
+
+router.delete("/files/:id/delete", verifyToken, portalController.deleteFile);
+
 
 module.exports = router;
