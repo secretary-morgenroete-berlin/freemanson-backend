@@ -5,8 +5,11 @@ const userController = require('../controller/user.controller');
 const { verifyToken, verifyAdmin } = require('../middleware/auth')
 const portalController = require('../controller/portal.controller')
 const multer = require('multer');
-const upload = multer({ dest: 'uploads/' });
+const upload = multer();
 const db = require('../utils/db');
+// Multer memory storage (works on Vercel)
+const storage = multer.memoryStorage();
+
 
 router.get('/test', async (req, res) => {
   try {
@@ -84,7 +87,13 @@ router.post('/folders/:folderId/files/list', verifyToken, portalController.listF
 
 router.get('/files/:id/download', verifyToken, portalController.downloadFile);
 
-router.delete("/files/:id/delete", verifyToken, portalController.deleteFile);
+router.delete("/files/:id/delete", verifyToken, portalController.deletePDFFile);
+
+
+router.post('/newsblogs/create', verifyToken, verifyAdmin, upload.single('image'), portalController.createNewsBlog);
+router.post('/newsblogs/list', portalController.getAllNewsBlogs);
+router.post('/newsblogs/delete', verifyToken, verifyAdmin, portalController.deleteNewsBlog);
+router.post('/newsblogs/update', verifyToken, verifyAdmin, upload.single('image'), portalController.updateNewsBlog);
 
 
 module.exports = router;
