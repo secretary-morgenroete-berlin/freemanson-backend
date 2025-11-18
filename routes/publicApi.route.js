@@ -4,6 +4,7 @@ const { check, validationResult } = require('express-validator');
 const userController = require('../controller/user.controller');
 const { verifyToken, verifyAdmin } = require('../middleware/auth')
 const portalController = require('../controller/portal.controller')
+const homepageController = require('../controller/homepage.controller')
 const multer = require('multer');
 const upload = multer();
 const db = require('../utils/db');
@@ -90,10 +91,63 @@ router.get('/files/:id/download', verifyToken, portalController.downloadFile);
 router.delete("/files/:id/delete", verifyToken, portalController.deletePDFFile);
 
 
+// ====================== MAGAZINE APIs start here ======================
+// ===================== MAGAZINE FOLDER ROUTES =====================
+
+// Create a new magazine folder
+router.post('/magazine-folder/create', verifyToken, verifyAdmin, portalController.createMagazineFolder);
+
+// Update magazine folder by ID
+router.post('/magazine-folder/update/:id', verifyToken, verifyAdmin, portalController.updateMagazineFolder);
+
+// Delete magazine folder by ID
+router.post('/magazine-folder/delete/:id', verifyToken, verifyAdmin, portalController.deleteMagazineFolder);
+
+// Get all magazine folders
+router.post('/magazine-folder/get', verifyToken, portalController.getAllMagazineFolders);
+
+// ===================== MAGAZINE FILE ROUTES =====================
+
+// Upload magazine PDF to a specific folder
+router.post(
+  '/magazine-folder/:folderId/magazine-file/upload',
+  verifyToken,
+  verifyAdmin,
+  upload.single('file'),
+  portalController.uploadMagazinePDF
+);
+
+// List all files inside a specific magazine folder
+router.post(
+  '/magazine-folder/:folderId/magazine-file/list',
+  verifyToken,
+  portalController.listMagazineFiles
+);
+
+// Download magazine file by ID
+router.get('/magazine-file/:id/download', verifyToken, portalController.downloadMagazineFile);
+
+// Delete magazine file by ID
+router.delete('/magazine-file/:id/delete', verifyToken, portalController.deleteMagazineFile);
+
+// ====================== MAGAZINE APIs ends here ======================
+
+
 router.post('/newsblogs/create', verifyToken, verifyAdmin, upload.single('image'), portalController.createNewsBlog);
 router.post('/newsblogs/list', portalController.getAllNewsBlogs);
 router.post('/newsblogs/delete', verifyToken, verifyAdmin, portalController.deleteNewsBlog);
 router.post('/newsblogs/update', verifyToken, verifyAdmin, upload.single('image'), portalController.updateNewsBlog);
+
+//Calender Events
+router.get("/get-events", verifyToken, portalController.getALLEvents);
+router.post("/events", verifyToken, verifyAdmin, portalController.postNewEvents);
+router.delete("/:id", verifyToken, verifyAdmin, portalController.deleteEvent);
+
+//Homepage content
+router.get("/homepage/get", homepageController.getHomepage);
+router.post("/homepage/update", verifyToken, verifyAdmin, homepageController.updateHomepage);
+
+//homepage content ends here
 
 
 module.exports = router;

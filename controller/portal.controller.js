@@ -257,11 +257,204 @@ const updateNewsBlog = async (req, res) => {
   }
 };
 
+// ----------------------------
+//  events 
+// ----------------------------
+const getALLEvents = async (req, res) => {
+    console.log('get events');
+    
+  try {
+    const [rows] = await db.query(
+      "SELECT e.*, u.email AS created_by_user FROM events e LEFT JOIN users u ON e.created_by = u.id ORDER BY start ASC"
+    );
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Database error" });
+  }
+}
+
+const postNewEvents = async (req, res) => {
+  const { title, place, details, start, end } = req.body;
+  if (!title || !start || !end) {
+    return res.status(400).json({ message: "Title, start, and end are required." });
+  }
+
+  try {
+    const [result] = await db.query(
+      "INSERT INTO events (title, place, details, start, end, created_by) VALUES (?, ?, ?, ?, ?, ?)",
+      [title, place, details, start, end, req.user.id]
+    );
+
+    const [event] = await db.query("SELECT * FROM events WHERE id = ?", [result.insertId]);
+    res.status(201).json(event[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Database error" });
+  }
+}
+
+const deleteEvent = async (req, res) => {
+  const { id } = req.params;
+  try {
+    await db.query("DELETE FROM events WHERE id = ?", [id]);
+    res.json({ message: "Event deleted successfully." });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Database error" });
+  }
+}
 
 
+// ✅ Create magazine folder
+const createMagazineFolder = async (req, res) => {
+  try {
+    const { name, view_only } = req.body;
+    const created_by = req.user.id;
+    await db.query('INSERT INTO magazine_folders (name, view_only, created_by) VALUES (?, ?, ?)', [name, view_only, created_by]);
+    res.json({ message: '📁 Magazine folder created successfully' });
+  } catch (err) {
+    console.error('Error creating magazine folder:', err);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// ✅ Update magazine folder
+const updateMagazineFolder = async (req, res) => {
+  try {
+    const { name, view_only } = req.body;
+    await db.query('UPDATE magazine_folders SET name=?, view_only=? WHERE id=?', [name, view_only, req.params.id]);
+    res.json({ message: '📂 Magazine folder updated successfully' });
+  } catch (err) {
+    console.error('Error updating magazine folder:', err);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// ✅ Delete magazine folder
+const deleteMagazineFolder = async (req, res) => {
+  try {
+    await db.query('DELETE FROM magazine_folders WHERE id=?', [req.params.id]);
+    res.json({ message: '🗑️ Magazine folder deleted successfully' });
+  } catch (err) {
+    console.error('Error deleting magazine folder:', err);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// ✅ Get all magazine folders
+const getAllMagazineFolders = async (req, res) => {
+  try {
+    const [folders] = await db.query('SELECT * FROM magazine_folders ORDER BY created_at DESC');
+    res.json(folders);
+  } catch (err) {
+    console.error('Error fetching magazine folders:', err);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// ====================== MAGAZINE FILES ======================
+
+// ✅ Upload magazine PDF
+const uploadMagazinePDF = async (req, res) => {
+  try {
+    const { folderId } = req.params;
+    const uploaded_by = req.user.id;
+    const file = req.file;
+
+    if (!file) return res.status(400).json({ message: 'No file uploaded' });
+
+    const fileName = `${Date.now()}_${file.originalname}`;
+    const uploadedUrl = await uploadFile(file.buffer, fileName);
+
+    await db.query(
+      'INSERT INTO magazine_files (folder_id, name, path, uploaded_by) VALUES (?, ?, ?, ?)',
+      [folderId, file.originalname, uploadedUrl, uploaded_by]
+    );
+
+    res.json({ message: '✅ Magazine file uploaded successfully', path: uploadedUrl });
+  } catch (err) {
+    console.error('Error uploading magazine PDF:', err);
+    res.status(500).json({ message: 'Server error during file upload' });
+  }
+};
+
+// ✅ List magazine files in folder
+const listMagazineFiles = async (req, res) => {
+  try {
+    const folderId = req.params.folderId;
+    const [files] = await db.query(
+      'SELECT id, name, path, uploaded_by, uploaded_at FROM magazine_files WHERE folder_id = ? ORDER BY uploaded_at DESC',
+      [folderId]
+    );
+    res.json(files);
+  } catch (err) {
+    console.error('Error listing magazine files:', err);
+    res.status(500).json({ message: 'Server error while fetching files' });
+  }
+};
+
+// ✅ Download magazine file
+const downloadMagazineFile = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const [rows] = await db.query('SELECT name, path, folder_id FROM magazine_files WHERE id = ?', [id]);
+    if (!rows.length) return res.status(404).json({ message: 'File not found' });
+
+    const file = rows[0];
+    const [folders] = await db.query('SELECT view_only FROM magazine_folders WHERE id = ?', [file.folder_id]);
+    const viewOnly = folders.length > 0 ? Number(folders[0].view_only) === 1 : false;
+
+    const https = require('https');
+    res.setHeader('Content-Type', 'application/pdf');
+    if (viewOnly) {
+      res.setHeader('Content-Disposition', `inline; filename="${file.name}"`);
+    } else {
+      res.setHeader('Content-Disposition', `attachment; filename="${file.name}"`);
+    }
+
+    https.get(file.path, (stratoRes) => {
+      stratoRes.pipe(res);
+    }).on('error', (err) => {
+      console.error('Error streaming file from Strato:', err);
+      res.status(500).json({ message: 'Error fetching file' });
+    });
+  } catch (err) {
+    console.error('Download error:', err);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+// ✅ Delete magazine PDF
+const deleteMagazineFile = async (req, res) => {
+  try {
+    const fileId = req.params.id;
+    const userId = req.user.id;
+
+    const [fileRows] = await db.query('SELECT * FROM magazine_files WHERE id = ?', [fileId]);
+    if (!fileRows.length) return res.status(404).json({ message: 'File not found' });
+
+    const file = fileRows[0];
+
+    if (req.user.role !== 'admin' && file.uploaded_by !== userId) {
+      return res.status(403).json({ message: 'Unauthorized to delete this file' });
+    }
+
+    await deleteFile(file.path.split('/').pop());
+    await db.query('DELETE FROM magazine_files WHERE id = ?', [fileId]);
+
+    res.json({ message: '🗑️ Magazine file deleted successfully' });
+  } catch (err) {
+    console.error('Delete magazine file error:', err);
+    res.status(500).json({ message: 'Server error while deleting file' });
+  }
+};
 
 
-
-module.exports = {createFolder, updateFolder, deleteFolder,
-     getAllFolders, uploadPDF, listFilesInFolder, downloadFile,
-      deletePDFFile, deleteNewsBlog, getAllNewsBlogs, createNewsBlog, updateNewsBlog}
+module.exports = {createFolder, updateFolder, deleteFolder,getAllFolders,
+    uploadPDF, listFilesInFolder, downloadFile, deletePDFFile,
+    deleteNewsBlog, getAllNewsBlogs, createNewsBlog, updateNewsBlog,
+    deleteEvent, postNewEvents, getALLEvents,
+    deleteMagazineFile, downloadMagazineFile, listMagazineFiles, uploadMagazinePDF, 
+    getAllMagazineFolders, deleteMagazineFolder, updateMagazineFolder, createMagazineFolder
+  }

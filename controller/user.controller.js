@@ -198,35 +198,117 @@ const login = async (req, res) => {
 };
 
 
-const resetPassword = async(req, res)=> {
-  try {
-    const { userId, newPassword } = req.body;
+// const resetPassword = async(req, res)=> {
+//   try {
+//     const { userId, newPassword } = req.body;
 
-    if (!userId || !newPassword) {
-      return res.status(400).json({message: 'User ID and new password are required.'});
+//     if (!userId || !newPassword) {
+//       return res.status(400).json({message: 'User ID and new password are required.'});
+//     }
+
+//     // Hash new password
+//     const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+//     // Update password in database
+//     const sql = 'UPDATE users SET password = ? WHERE id = ?';
+//     db.query(sql, [hashedPassword, userId], (err, result) => {
+//       if (err) {
+//         console.error('❌ Database error:', err);
+//         return res.status(500).json({message:'Server error.'});
+//       }
+
+//       if (result.affectedRows === 0) {
+//         return res.status(404).json({message: 'User not found.'});
+//       }
+
+//       res.status(200).json({message: 'Password reset successfully.'});
+//     });
+//   } catch (error) {
+//     console.error('❌ Error:', error);
+//     res.status(500).json({message: 'Something went wrong.'});
+//   }
+// }
+
+// FORGOT PASSWORD (generate reset token)
+const forgotPassword = async (req, res) => {
+  const { email } = req.body;
+
+  try {
+    // 1️⃣ Check if admin exists
+    const [rows] = await pool.query(
+      'SELECT * FROM users WHERE email = ? AND role = "admin"',
+      [email]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ message: 'Admin not found' });
     }
 
-    // Hash new password
+    const admin = rows[0];
+
+    // 2️⃣ Create a short-lived reset token (15 minutes)
+    const resetToken = jwt.sign({ id: admin.id }, process.env.JWT_SECRET, { expiresIn: '15m' });
+    const resetLink = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
+
+    // 3️⃣ Create transporter inside this function
+    const nodemailer = require('nodemailer');
+    const transporter = nodemailer.createTransport({
+      host: process.env.EMAIL_HOST,         // e.g. smtp.strato.de
+      port: Number(process.env.EMAIL_PORT), // e.g. 465 or 587
+      secure: Number(process.env.EMAIL_PORT) === 465, // true for 465, false for 587
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS,
+      },
+    });
+
+    // 4️⃣ Compose email
+    const mailOptions = {
+      from: `"Freemasons Admin" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: 'Password Reset Request',
+      html: `
+        <p>Hello ${admin.name || 'Admin'},</p>
+        <p>You requested to reset your password. Please click the link below:</p>
+        <p><a href="${resetLink}" target="_blank">Reset Password</a></p>
+        <p>This link will expire in 15 minutes.</p>
+        <p>If you didn’t request this, please ignore this email.</p>
+      `,
+    };
+
+    // 5️⃣ Send the email
+    await transporter.sendMail(mailOptions);
+
+    // 6️⃣ Respond
+    res.json({ message: 'Password reset email sent successfully' });
+
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+
+// RESET PASSWORD
+const resetPassword = async (req, res) => {
+  const { token, newPassword } = req.body;
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    // Update password in database
-    const sql = 'UPDATE users SET password = ? WHERE id = ?';
-    db.query(sql, [hashedPassword, userId], (err, result) => {
-      if (err) {
-        console.error('❌ Database error:', err);
-        return res.status(500).json({message:'Server error.'});
-      }
+    await pool.query('UPDATE users SET password = ? WHERE id = ? AND role = "admin"', [
+      hashedPassword,
+      decoded.id,
+    ]);
 
-      if (result.affectedRows === 0) {
-        return res.status(404).json({message: 'User not found.'});
-      }
-
-      res.status(200).json({message: 'Password reset successfully.'});
-    });
+    res.json({ message: 'Password reset successfully' });
   } catch (error) {
-    console.error('❌ Error:', error);
-    res.status(500).json({message: 'Something went wrong.'});
+    console.error('Reset password error:', error);
+    if (error.name === 'TokenExpiredError') {
+      return res.status(400).json({ message: 'Reset link expired' });
+    }
+    res.status(400).json({ message: 'Invalid or expired token' });
   }
-}
+};
 
-module.exports = { contactUs, getAllUsers , addUser, getUserById, login, resetPassword }
+module.exports = { contactUs, getAllUsers , addUser, getUserById, login, resetPassword, forgotPassword }
