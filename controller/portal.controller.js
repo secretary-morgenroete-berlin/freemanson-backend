@@ -257,6 +257,48 @@ const updateNewsBlog = async (req, res) => {
   }
 };
 
+const getNewsBlogById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const [rows] = await db.query("SELECT * FROM news_blogs WHERE id = ?", [id]);
+
+    if (!rows.length) {
+      return res.status(404).json({
+        success: false,
+        message: "Post not found",
+      });
+    }
+
+    const post = rows[0];
+
+    // Format created_at into a readable format
+    const formattedPost = {
+      id: post.id,
+      title: post.title,
+      content: post.content,
+      image: post.image,
+      tag: post.tag,
+      date: new Date(post.created_at).toLocaleDateString("en-GB", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      }),
+    };
+
+    res.json({
+      success: true,
+      data: formattedPost,
+    });
+  } catch (err) {
+    console.error("Error fetching newsblog by ID:", err);
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};
+
 // ----------------------------
 //  events 
 // ----------------------------
@@ -304,6 +346,8 @@ const deleteEvent = async (req, res) => {
     res.status(500).json({ message: "Database error" });
   }
 }
+
+
 
 
 // ✅ Create magazine folder
@@ -454,7 +498,7 @@ const deleteMagazineFile = async (req, res) => {
 module.exports = {createFolder, updateFolder, deleteFolder,getAllFolders,
     uploadPDF, listFilesInFolder, downloadFile, deletePDFFile,
     deleteNewsBlog, getAllNewsBlogs, createNewsBlog, updateNewsBlog,
-    deleteEvent, postNewEvents, getALLEvents,
+    deleteEvent, postNewEvents, getALLEvents, getNewsBlogById,
     deleteMagazineFile, downloadMagazineFile, listMagazineFiles, uploadMagazinePDF, 
     getAllMagazineFolders, deleteMagazineFolder, updateMagazineFolder, createMagazineFolder
   }

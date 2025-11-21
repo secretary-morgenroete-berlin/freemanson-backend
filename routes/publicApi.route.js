@@ -5,6 +5,10 @@ const userController = require('../controller/user.controller');
 const { verifyToken, verifyAdmin } = require('../middleware/auth')
 const portalController = require('../controller/portal.controller')
 const homepageController = require('../controller/homepage.controller')
+const lodgeController = require('../controller/lodgeController')
+const whatIsFreemasonryController = require('../controller/whatIsFreemasonry.controller')
+const aboutController = require('../controller/about.controller')
+const becomeMemberController = require('../controller/becomeMember.controller')
 const multer = require('multer');
 const upload = multer();
 const db = require('../utils/db');
@@ -136,6 +140,7 @@ router.delete('/magazine-file/:id/delete', verifyToken, portalController.deleteM
 router.post('/newsblogs/create', verifyToken, verifyAdmin, upload.single('image'), portalController.createNewsBlog);
 router.post('/newsblogs/list', portalController.getAllNewsBlogs);
 router.post('/newsblogs/delete', verifyToken, verifyAdmin, portalController.deleteNewsBlog);
+router.get("/newsblogs/:id", portalController.getNewsBlogById);
 router.post('/newsblogs/update', verifyToken, verifyAdmin, upload.single('image'), portalController.updateNewsBlog);
 
 //Calender Events
@@ -146,8 +151,43 @@ router.delete("/:id", verifyToken, verifyAdmin, portalController.deleteEvent);
 //Homepage content
 router.get("/homepage/get", homepageController.getHomepage);
 router.post("/homepage/update", verifyToken, verifyAdmin, homepageController.updateHomepage);
-
 //homepage content ends here
 
+//Lodge starts
+router.get("/lodge/get", lodgeController.getLodge);
+router.post("/lodge/update", verifyToken, verifyAdmin, lodgeController.updateLodge);
+// Lodge ends
+
+//what is Freemasonry starts
+router.get(
+  "/what-is-freemasonry/get",
+  whatIsFreemasonryController.getFreemasonry
+);
+
+// UPDATE (protected)
+router.post(
+  "/what-is-freemasonry/update",
+  verifyToken,
+  verifyAdmin,
+  whatIsFreemasonryController.updateFreemasonry
+);
+//what is Freemasonry ends
+
+//About starts
+router.get("/about/get", aboutController.getAbout);
+
+router.post("/about/update", verifyToken, verifyAdmin, aboutController.updateAbout);
+// About Ends
+
+//become a member start
+router.get("/become-member/get", becomeMemberController.getBecomeMember);
+
+router.post(
+  "/become-member/update",
+  verifyToken,
+  verifyAdmin,
+  becomeMemberController.updateBecomeMember
+);
+//become a member ends
 
 module.exports = router;
